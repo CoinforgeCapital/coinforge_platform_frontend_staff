@@ -253,6 +253,9 @@
           <div><dt>Amount</dt><dd>{{ formatFiatAmount(d.data.amountSent) }} {{ d.data.fiatSymbol }} → {{ formatCryptoAmount(d.data.amountReceive) }} {{ d.data.cryptoSymbol }}</dd></div>
           <div><dt>State</dt><dd><span [class]="resourceStateBadge(d.data.state)">{{ prettyState(d.data.state) }}</span></dd></div>
         </dl>
+        @if (canCancelOrder(d.data)) {
+          <app-transaction-cancellation [busy]="busy()" (cancelOrder)="cancelOrder(d.data, $event)" />
+        }
         @if (nextTransactionAction(d.data); as next) {
           @if (next.target === 'completed') {
             <label class="trx-field">
@@ -280,10 +283,12 @@
               <i class="pi pi-user" aria-hidden="true"></i><span>Open client</span>
             </button>
           </div>
-          <p class="muted-note">
-            <i class="pi pi-info-circle" aria-hidden="true"></i>
-            Only operations/admin can change transaction states.
-          </p>
+          @if (!canCancelOrder(d.data)) {
+            <p class="muted-note">
+              <i class="pi pi-info-circle" aria-hidden="true"></i>
+              No transaction actions are available.
+            </p>
+          }
         }
       }
       @case ('kyc') {

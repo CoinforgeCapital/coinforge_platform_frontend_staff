@@ -16,7 +16,8 @@ import {
   StaffUser,
 } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
-import { getTransactionStateAction, isTransactionStateConflict } from '../../shared/transaction-state-action';
+import { canCancelTransaction, getTransactionStateAction, isTransactionStateConflict, TRANSACTION_CANCEL_CONFIRMATION } from '../../shared/transaction-state-action';
+import { TransactionCancellationComponent } from '../../shared/transaction-cancellation/transaction-cancellation.component';
 import { STAFF_PERMISSIONS, STAFF_ROLES } from '../../core/staff-permissions';
 import { formatCryptoAmount, formatFiatAmount } from '../../shared/amount-format';
 import { ApprovalRequirementWarningService } from '../../services/approval-requirement-warning.service';
@@ -71,7 +72,7 @@ const STAFF_SCOPE_TABS: readonly StaffScopeTab[] = [
 @Component({
   selector: 'app-pending-approvals-page',
   standalone: true,
-  imports: [FormsModule, TableModule, TabsModule, DialogModule],
+  imports: [FormsModule, TableModule, TabsModule, DialogModule, TransactionCancellationComponent],
   templateUrl: './pending-approvals.page.html',
   styleUrl: './pending-approvals.page.css',
 })
@@ -130,6 +131,19 @@ export class PendingApprovalsPage {
 
   nextTransactionAction(t: PendingTransaction) {
     return getTransactionStateAction(t.state, this.auth.currentRole());
+  }
+
+  canCancelOrder(t: PendingTransaction): boolean {
+    return canCancelTransaction(t.state, this.auth.currentRole());
+  }
+
+  cancelOrder(t: PendingTransaction, reason: string): void {
+    if (!this.canCancelOrder(t)) return;
+    this.confirmRun(
+      'Cancel order', TRANSACTION_CANCEL_CONFIRMATION, true,
+      () => this.api.updateTransactionState(t.id, 'cancelled', undefined, reason),
+      'Order cancelled', () => this.loadTransactions(), { acceptLabel: 'Cancel order' },
+    );
   }
 
   constructor() {

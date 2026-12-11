@@ -23,7 +23,9 @@ import {
   SupportTicketAssignmentHistory,
 } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
-import { getTransactionStateAction, isTransactionStateConflict } from '../../shared/transaction-state-action';
+import {
+  canCancelTransaction, getTransactionStateAction, isTransactionStateConflict, TRANSACTION_CANCEL_CONFIRMATION,
+} from '../../shared/transaction-state-action';
 import { STAFF_PERMISSIONS, STAFF_ROLES } from '../../core/staff-permissions';
 import { EntityCollectionComponent, EntityColumn } from '../../shared/entity-collection/entity-collection.component';
 import {
@@ -37,6 +39,7 @@ import {
 } from '../../shared/user-admin-actions/user-admin-actions.component';
 import { ClientInternalConversationsComponent } from '../../shared/client-internal-conversations/client-internal-conversations.component';
 import { ClientPendingApprovalsComponent } from '../../shared/client-pending-approvals/client-pending-approvals.component';
+import { TransactionCancellationComponent } from '../../shared/transaction-cancellation/transaction-cancellation.component';
 import { ClientActivityAlertsComponent } from '../../shared/client-activity-alerts/client-activity-alerts.component';
 import { ClientProfileOverviewComponent } from '../../shared/client-profile-overview/client-profile-overview.component';
 import { ClientRequirementsComponent } from '../../shared/client-requirements/client-requirements.component';
@@ -298,6 +301,7 @@ const CLIENT_ASSIGNMENT_SCOPE_TABS: readonly ClientAssignmentScopeTab[] = [
     UserAdminActionsComponent,
     ClientInternalConversationsComponent,
     ClientPendingApprovalsComponent,
+    TransactionCancellationComponent,
     ClientActivityAlertsComponent,
     ClientProfileOverviewComponent,
     ClientRequirementsComponent,
@@ -1833,6 +1837,10 @@ export class ClientsPage implements OnInit {
     return getTransactionStateAction(item['state'], this.auth.currentRole());
   }
 
+  canCancelOrder(item: Record<string, unknown>): boolean {
+    return canCancelTransaction(item['state'], this.auth.currentRole());
+  }
+
   canRequestWalletAudit(item: Record<string, unknown>): boolean {
     if (this.activeEntity() !== WALLET_KEY || !this.canRequestWalletKycaidAudit()) return false;
     const state = String(item['state'] ?? '').toLowerCase();
@@ -2126,6 +2134,19 @@ export class ClientsPage implements OnInit {
       newState: target,
       item,
     });
+  }
+
+  cancelOrder(item: Record<string, unknown>, reason: string): void {
+    if (this.actionBusy() || !this.canCancelOrder(item)) return;
+    this.confirmRun(
+      'Cancel order',
+      TRANSACTION_CANCEL_CONFIRMATION,
+      true,
+      () => this.api.updateTransactionState(String(item['id']), 'cancelled', undefined, reason),
+      'cancelled',
+      item,
+      { acceptLabel: 'Cancel order' },
+    );
   }
 
   private async confirmFinancialApprovalWithRequirementCheck(config: FinancialApprovalCheck): Promise<void> {

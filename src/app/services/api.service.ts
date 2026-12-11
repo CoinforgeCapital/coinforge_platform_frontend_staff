@@ -440,11 +440,12 @@ export interface KycaidWalletAuditListResponse {
   pageSize: number;
 }
 
-export type TransactionState = 'pending' | 'payment_received' | 'in_progress' | 'completed';
+export type TransactionState = 'pending' | 'payment_received' | 'in_progress' | 'completed' | 'cancelled';
 /** Estados a los que el staff puede mover una transacción (no se vuelve a 'pending'). */
-export type SettableTransactionState = 'payment_received' | 'in_progress' | 'completed';
+export type SettableTransactionState = Exclude<TransactionState, 'pending'>;
 export interface UpdateTransactionStateRequest {
   state: SettableTransactionState;
+  cancellationReason?: string;
   transactionTrx?: string;
 }
 
@@ -1421,10 +1422,9 @@ export class ApiService {
     id: string,
     state: SettableTransactionState,
     transactionTrx?: string,
+    cancellationReason?: string,
   ): Promise<StandardDataResponse<ClientTransaction>> {
-    const body: UpdateTransactionStateRequest = transactionTrx
-      ? { state, transactionTrx }
-      : { state };
+    const body: UpdateTransactionStateRequest = { state, transactionTrx: transactionTrx || undefined, cancellationReason };
     return this.request.patch<StandardDataResponse<ClientTransaction>, UpdateTransactionStateRequest>(
       `/api/transaction-order/staff/change-state/${id}`,
       body,

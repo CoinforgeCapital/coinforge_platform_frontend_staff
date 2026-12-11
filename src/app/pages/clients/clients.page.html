@@ -1132,6 +1132,9 @@
                       </button>
                     </div>
                   }
+                  @if (canCancelOrder(item)) {
+                    <app-transaction-cancellation [busy]="actionBusy()" (cancelOrder)="cancelOrder(item, $event)" />
+                  }
                   @if (canFinancials) {
                     <button type="button" class="ghost" (click)="downloadTransactionPdf(item)" [disabled]="isDownloadingTxPdf(item)">
                       <i [class]="isDownloadingTxPdf(item) ? 'pi pi-spin pi-spinner' : 'pi pi-file-pdf'" aria-hidden="true"></i>

@@ -13,7 +13,8 @@ import {
   PendingWallet,
 } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
-import { getTransactionStateAction, isTransactionStateConflict } from '../transaction-state-action';
+import { canCancelTransaction, getTransactionStateAction, isTransactionStateConflict, TRANSACTION_CANCEL_CONFIRMATION } from '../transaction-state-action';
+import { TransactionCancellationComponent } from '../transaction-cancellation/transaction-cancellation.component';
 import { STAFF_PERMISSIONS } from '../../core/staff-permissions';
 import { formatCryptoAmount, formatFiatAmount } from '../amount-format';
 import { ApprovalRequirementWarningService } from '../../services/approval-requirement-warning.service';
@@ -59,7 +60,7 @@ interface ConfirmRunOptions {
 @Component({
   selector: 'app-client-pending-approvals',
   standalone: true,
-  imports: [FormsModule, TableModule, TabsModule, DialogModule],
+  imports: [FormsModule, TableModule, TabsModule, DialogModule, TransactionCancellationComponent],
   templateUrl: './client-pending-approvals.component.html',
   styleUrl: './client-pending-approvals.component.css',
 })
@@ -106,6 +107,19 @@ export class ClientPendingApprovalsComponent {
 
   nextTransactionAction(t: PendingTransaction) {
     return getTransactionStateAction(t.state, this.auth.currentRole());
+  }
+
+  canCancelOrder(t: PendingTransaction): boolean {
+    return canCancelTransaction(t.state, this.auth.currentRole());
+  }
+
+  cancelOrder(t: PendingTransaction, reason: string): void {
+    if (!this.canCancelOrder(t)) return;
+    this.confirmRun(
+      'Cancel order', TRANSACTION_CANCEL_CONFIRMATION, true,
+      () => this.api.updateTransactionState(t.id, 'cancelled', undefined, reason),
+      'Order cancelled', () => this.loadTransactions(), { acceptLabel: 'Cancel order' },
+    );
   }
 
   constructor() {
