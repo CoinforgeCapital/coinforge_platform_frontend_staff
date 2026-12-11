@@ -184,8 +184,8 @@
           <div><dt>Amount</dt><dd>{{ formatFiatAmount(d.data.amountSent) }} {{ d.data.fiatSymbol }} → {{ formatCryptoAmount(d.data.amountReceive) }} {{ d.data.cryptoSymbol }}</dd></div>
           <div><dt>State</dt><dd><span [class]="resourceStateBadge(d.data.state)">{{ prettyState(d.data.state) }}</span></dd></div>
         </dl>
-        @if (canChangeTxState) {
-          @if (txTarget === 'completed' && canSetTransactionId) {
+        @if (nextTransactionAction(d.data); as next) {
+          @if (next.target === 'completed') {
             <label class="trx-field">
               <span>Transaction ID</span>
               <input
@@ -193,26 +193,15 @@
                 [(ngModel)]="transactionTrx"
                 maxlength="120"
                 placeholder="Crypto transaction ID"
-                [disabled]="busy() || !canSetTransactionId"
+                [disabled]="busy()"
               />
             </label>
           }
           <div class="dialog-actions tx">
-            <select class="cf-select" [(ngModel)]="txTarget">
-              <option value="" disabled>Set state…</option>
-              @for (o of txStateOptions; track o.value) {
-                <option [value]="o.value">{{ o.label }}</option>
-              }
-            </select>
-            <button type="button" class="ghost" (click)="setTxState(d.data)" [disabled]="busy() || !txTarget || (txTarget === 'completed' && canSetTransactionId && !transactionTrx.trim())">
-              <i class="pi pi-save" aria-hidden="true"></i><span>Apply</span>
+            <button type="button" class="ghost" (click)="setTxState(d.data)" [disabled]="busy() || (next.target === 'completed' && !transactionTrx.trim())">
+              <i class="pi pi-save" aria-hidden="true"></i><span>{{ next.label }}</span>
             </button>
           </div>
-        } @else {
-          <p class="muted-note">
-            <i class="pi pi-info-circle" aria-hidden="true"></i>
-            Only operations/admin can change transaction states.
-          </p>
         }
       }
       @case ('kyc') {

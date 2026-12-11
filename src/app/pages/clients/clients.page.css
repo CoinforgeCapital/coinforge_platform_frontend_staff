@@ -34,6 +34,27 @@ h1 {
   gap: 10px;
 }
 
+/* ---- Controles de formulario ---- */
+.search input,
+.cf-select,
+.cf-input,
+.trx-inline-input {
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-sm);
+  background: var(--cf-surface);
+  color: var(--cf-text);
+  font: inherit;
+}
+
+.search input:focus,
+.cf-select:focus,
+.cf-input:focus,
+.trx-inline-input:focus {
+  outline: none;
+  border-color: var(--cf-teal-500);
+  box-shadow: var(--cf-ring);
+}
+
 /* ---- Buscador ---- */
 .search {
   position: relative;
@@ -50,17 +71,7 @@ h1 {
   width: 260px;
   max-width: 60vw;
   box-sizing: border-box;
-  border: 1px solid var(--cf-border);
-  border-radius: var(--cf-radius-sm);
   padding: 0 34px;
-  background: var(--cf-surface);
-  color: var(--cf-text);
-  font: inherit;
-}
-.search input:focus {
-  outline: none;
-  border-color: var(--cf-teal-500);
-  box-shadow: var(--cf-ring);
 }
 .search input::-webkit-search-cancel-button {
   -webkit-appearance: none;
@@ -124,7 +135,8 @@ h1 {
 .data-panel {
   overflow: hidden;
 }
-.is-clickable {
+.is-clickable,
+.audit-history-row {
   cursor: pointer;
 }
 .empty-cell {
@@ -260,7 +272,8 @@ button.crumb:hover {
   font-weight: 700;
   font-size: 0.85rem;
 }
-.entity-btn.active {
+.entity-btn.active,
+.create-btn {
   border-color: rgba(0, 184, 150, 0.5);
   background: rgba(0, 184, 150, 0.1);
   color: var(--cf-teal-600);
@@ -337,23 +350,9 @@ button.crumb:hover {
   border-color: var(--cf-danger);
   color: var(--cf-danger);
 }
-.cf-select,
-.cf-input {
-  border: 1px solid var(--cf-border);
-  border-radius: var(--cf-radius-sm);
-  background: var(--cf-surface);
-  color: var(--cf-text);
-  font: inherit;
-}
 .cf-select {
   min-height: 40px;
   padding: 0 12px;
-}
-.cf-select:focus,
-.cf-input:focus {
-  outline: none;
-  border-color: var(--cf-teal-500);
-  box-shadow: var(--cf-ring);
 }
 .muted-note {
   display: inline-flex;
@@ -363,23 +362,20 @@ button.crumb:hover {
   font-size: 0.84rem;
 }
 
-/* CTA acentuado (crear requirement): reutiliza .ghost con acento teal. */
-.create-btn {
-  border-color: rgba(0, 184, 150, 0.5);
-  background: rgba(0, 184, 150, 0.1);
-  color: var(--cf-teal-600);
-}
-
 /* ---- Crear requirement (botón + formulario dentro de la pestaña Requirements) ---- */
 .req-toolbar {
   display: flex;
   justify-content: flex-end;
   margin-bottom: 14px;
 }
-.req-create {
+.req-create,
+.audit-summary > div,
+.audit-json pre {
   border: 1px solid var(--cf-border);
   border-radius: var(--cf-radius-sm);
   background: var(--cf-surface-2);
+}
+.req-create {
   padding: 16px 18px;
   margin-bottom: 16px;
 }
@@ -388,7 +384,10 @@ button.crumb:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 18px;
 }
-.req-grid .field.full {
+.req-grid .field.full,
+.audit-section.is-wide,
+.audit-json.is-wide,
+.audit-grid > div.is-wide {
   grid-column: 1 / -1;
 }
 .field {
@@ -430,7 +429,8 @@ textarea.cf-input {
   align-items: center;
   gap: 12px;
 }
-.state-field {
+.state-field,
+.settings-actions .field {
   margin-bottom: 0;
 }
 .state-hint {
@@ -459,7 +459,8 @@ textarea.cf-input {
   border-radius: var(--cf-radius-sm);
   background: rgba(0, 184, 150, 0.08);
 }
-.selected-assignee > div {
+.selected-assignee > div,
+.audit-grid > div {
   display: grid;
   gap: 4px;
   min-width: 0;
@@ -474,7 +475,8 @@ textarea.cf-input {
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
-.selected-assignee strong {
+.selected-assignee strong,
+.audit-summary strong {
   color: var(--cf-text);
   overflow-wrap: anywhere;
 }
@@ -485,19 +487,12 @@ textarea.cf-input {
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 16px;
 }
-.audit-section.is-wide,
-.audit-json.is-wide {
-  grid-column: 1 / -1;
-}
 .settings-actions {
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 28px;
-}
-.settings-actions .field {
-  margin-bottom: 0;
 }
 .history-detail-grid {
   display: grid;
@@ -528,9 +523,6 @@ textarea.cf-input {
   display: grid;
   gap: 6px;
   min-width: 0;
-  border: 1px solid var(--cf-border);
-  border-radius: var(--cf-radius-sm);
-  background: var(--cf-surface-2);
   padding: 12px;
 }
 
@@ -540,11 +532,6 @@ textarea.cf-input {
   font-weight: 900;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-}
-
-.audit-summary strong {
-  color: var(--cf-text);
-  overflow-wrap: anywhere;
 }
 
 .audit-section,
@@ -581,16 +568,6 @@ textarea.cf-input {
   margin: 0;
 }
 
-.audit-grid > div {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.audit-grid > div.is-wide {
-  grid-column: 1 / -1;
-}
-
 .audit-grid dt,
 .audit-subhead {
   color: var(--cf-text-muted);
@@ -624,28 +601,12 @@ textarea.cf-input {
   min-width: 0;
 }
 
-.tx-state-select {
-  width: 170px;
-  flex: 0 0 170px;
-}
-
 .trx-inline-input {
   min-height: 40px;
   width: clamp(220px, 24vw, 340px);
   min-width: 0;
   box-sizing: border-box;
-  border: 1px solid var(--cf-border);
-  border-radius: var(--cf-radius-sm);
   padding: 0 12px;
-  background: var(--cf-surface);
-  color: var(--cf-text);
-  font: inherit;
-}
-
-.trx-inline-input:focus {
-  outline: none;
-  border-color: var(--cf-teal-500);
-  box-shadow: var(--cf-ring);
 }
 
 .transaction-state-editor .ghost {
@@ -657,7 +618,6 @@ textarea.cf-input {
     flex-wrap: wrap;
   }
 
-  .tx-state-select,
   .trx-inline-input,
   .transaction-state-editor .ghost {
     flex: 1 1 170px;
@@ -672,10 +632,6 @@ textarea.cf-input {
   margin-bottom: 14px;
 }
 
-.audit-history-row {
-  cursor: pointer;
-}
-
 .audit-history-row.active {
   background: rgba(0, 184, 150, 0.08);
 }
@@ -688,9 +644,6 @@ textarea.cf-input {
   max-height: 260px;
   overflow: auto;
   margin: 12px 0 0;
-  border: 1px solid var(--cf-border);
-  border-radius: var(--cf-radius-sm);
-  background: var(--cf-surface-2);
   padding: 12px;
   color: var(--cf-text);
   font: 0.8rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -734,9 +687,7 @@ textarea.cf-input {
     width: 100%;
     max-width: none;
   }
-  .req-grid {
-    grid-template-columns: 1fr;
-  }
+  .req-grid,
   .audit-summary,
   .history-detail-grid,
   .kyc-data-row {

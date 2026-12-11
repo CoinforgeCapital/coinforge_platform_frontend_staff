@@ -1,6 +1,6 @@
 {
   "name": "coinforge-platform-frontend-staff",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve --port 4300",
@@ -11,26 +11,40 @@
   "private": true,
   "packageManager": "npm@11.9.0",
   "dependencies": {
-    "@angular/common": "^21.2.0",
-    "@angular/compiler": "^21.2.0",
-    "@angular/core": "^21.2.0",
-    "@angular/forms": "^21.2.0",
-    "@angular/platform-browser": "^21.2.0",
-    "@angular/router": "^21.2.0",
+    "@angular/common": "^21.2.27",
+    "@angular/compiler": "^21.2.27",
+    "@angular/core": "^21.2.27",
+    "@angular/forms": "^21.2.27",
+    "@angular/platform-browser": "^21.2.27",
+    "@angular/router": "^21.2.27",
     "@primeng/themes": "^21.0.4",
     "primeicons": "^7.0.0",
-    "primeng": "^21.1.8",
-    "rxjs": "~7.8.0",
-    "socket.io-client": "^4.8.3",
+    "primeng": "^21.1.10",
+    "rxjs": "~7.8.2",
+    "socket.io-client": "^4.8.4",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
-    "@angular/build": "^21.2.12",
-    "@angular/cli": "^21.2.12",
-    "@angular/compiler-cli": "^21.2.0",
+    "@angular/build": "^21.2.32",
+    "@angular/cli": "^21.2.32",
+    "@angular/compiler-cli": "^21.2.27",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
-    "typescript": "~5.9.2",
-    "vitest": "^4.0.8"
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "@angular/build": {
+      "beasties": "0.5.5"
+    },
+    "@angular/cli": {
+      "pacote": {
+        ".": "22.0.2",
+        "tar": "8.1.7"
+      }
+    },
+    "engine.io-client": {
+      "ws": "8.23.2"
+    }
   }
 }

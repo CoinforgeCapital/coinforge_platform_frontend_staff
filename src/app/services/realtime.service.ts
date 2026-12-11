@@ -80,6 +80,9 @@ export class RealtimeService {
   private readonly userStateChangedSubject = new Subject<UserStateChangedEvent>();
   readonly userStateChanged$ = this.userStateChangedSubject.asObservable();
 
+  private readonly serverDisconnectedSubject = new Subject<void>();
+  readonly serverDisconnected$ = this.serverDisconnectedSubject.asObservable();
+
   connect(): void {
     if (!isPlatformBrowser(this.platformId)) return;
     if (this.socket?.connected) return;
@@ -105,6 +108,12 @@ export class RealtimeService {
 
     this.socket.on('user:state-changed', (payload: UserStateChangedEvent) => {
       this.zone.run(() => this.userStateChangedSubject.next(payload));
+    });
+
+    this.socket.on('disconnect', (reason) => {
+      if (reason !== 'io server disconnect') return;
+      this.disconnect();
+      this.zone.run(() => this.serverDisconnectedSubject.next());
     });
 
     this.socket.on('connect_error', (error: Error) => {

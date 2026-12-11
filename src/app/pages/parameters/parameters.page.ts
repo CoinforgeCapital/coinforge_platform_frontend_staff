@@ -22,13 +22,14 @@ export class ParametersPage implements OnInit {
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly showPassword = signal(false);
+  readonly smtpPasswordConfigured = signal(false);
   /** null = sin cargar; true = ya existe config; false = aún no creada. */
   readonly configured = signal<boolean | null>(null);
   readonly loadError = signal('');
 
   readonly form = this.fb.nonNullable.group({
     smtpHost: ['', [Validators.required, Validators.maxLength(50)]],
-    smtpPort: [587, [Validators.required, Validators.min(1), Validators.max(65535)]],
+    smtpPort: [587, [Validators.required, Validators.pattern(/^(465|587)$/)]],
     smtpUser: ['', [Validators.required, Validators.maxLength(50)]],
     smtpPass: ['', [Validators.required, Validators.maxLength(50)]],
     backupTransactionsPdfDays: [1, [Validators.required, Validators.min(1)]],
@@ -87,11 +88,15 @@ export class ParametersPage implements OnInit {
     this.loadError.set('');
     try {
       const p = await this.api.getParameters();
-      this.form.patchValue({
+      this.smtpPasswordConfigured.set(p.smtpPasswordConfigured);
+      this.smtpPass.setValidators(p.smtpPasswordConfigured
+        ? Validators.maxLength(50)
+        : [Validators.required, Validators.maxLength(50)]);
+      this.form.reset({
         smtpHost: p.smtpHost,
         smtpPort: p.smtpPort,
         smtpUser: p.smtpUser,
-        smtpPass: p.smtpPass ?? '',
+        smtpPass: '',
         backupTransactionsPdfDays: p.backupTransactionsPdfDays,
         recoverPasswordCodeTtlHours: p.recoverPasswordCodeTtlHours,
         changePasswordCodeTtlHours: p.changePasswordCodeTtlHours,
@@ -100,11 +105,16 @@ export class ParametersPage implements OnInit {
         activationCodeTtlHours: p.activationCodeTtlHours,
         globalCommissionPercentage: this.toPercentageNumber(p.globalCommissionPercentage, 8.5),
       });
+      this.showPassword.set(false);
       this.configured.set(true);
     } catch (err: unknown) {
       // 404 => todavía no hay parámetros creados (modo creación).
       if ((err as { status?: number })?.status === 404) {
         this.configured.set(false);
+        this.smtpPasswordConfigured.set(false);
+        this.smtpPass.setValidators([Validators.required, Validators.maxLength(50)]);
+        this.smtpPass.reset('');
+        this.showPassword.set(false);
       } else {
         this.configured.set(null);
         this.loadError.set(this.toErrorMessage(err));
@@ -120,12 +130,11 @@ export class ParametersPage implements OnInit {
       return;
     }
 
-    const value = this.form.getRawValue();
-    const body: ParametersRequest = {
+    const { smtpPass, ...value } = this.form.getRawValue();
+    const body: Omit<ParametersRequest, 'smtpPass'> = {
       smtpHost: value.smtpHost.trim(),
       smtpPort: Number(value.smtpPort),
       smtpUser: value.smtpUser.trim(),
-      smtpPass: value.smtpPass,
       backupTransactionsPdfDays: Number(value.backupTransactionsPdfDays),
       recoverPasswordCodeTtlHours: Number(value.recoverPasswordCodeTtlHours),
       changePasswordCodeTtlHours: Number(value.changePasswordCodeTtlHours),
@@ -138,15 +147,23 @@ export class ParametersPage implements OnInit {
     this.saving.set(true);
     try {
       if (this.configured()) {
-        await this.api.updateParameters(body);
+        const { smtpHost, smtpPort, smtpUser, ...settings } = body;
+        const changes: Partial<ParametersRequest> = settings;
+        if (this.smtpHost.dirty) changes.smtpHost = smtpHost;
+        if (this.smtpPort.dirty) changes.smtpPort = smtpPort;
+        if (this.smtpUser.dirty) changes.smtpUser = smtpUser;
+        if (smtpPass) changes.smtpPass = smtpPass;
+        await this.api.updateParameters(changes);
       } else {
-        await this.api.createParameters(body);
+        await this.api.createParameters({ ...body, smtpPass });
       }
 
+      this.smtpPass.reset('');
+      this.showPassword.set(false);
       this.messages.add({
         severity: 'success',
         summary: 'Parameters saved',
-        detail: 'SMTP configuration was saved and the mailer was reloaded.',
+        detail: 'Platform configuration was saved.',
         life: 5000,
       });
 

@@ -18,12 +18,12 @@ import {
   RequirementDocumentType,
   RequirementFile,
   RiskProfile,
-  SettableTransactionState,
   StaffKycHistoryItem,
   StaffUser,
   SupportTicketAssignmentHistory,
 } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
+import { getTransactionStateAction, isTransactionStateConflict } from '../../shared/transaction-state-action';
 import { STAFF_PERMISSIONS, STAFF_ROLES } from '../../core/staff-permissions';
 import { EntityCollectionComponent, EntityColumn } from '../../shared/entity-collection/entity-collection.component';
 import {
@@ -284,12 +284,6 @@ const CLIENT_ASSIGNMENT_SCOPE_TABS: readonly ClientAssignmentScopeTab[] = [
   { label: 'KYC pending', value: 'kyc_pending' },
 ];
 
-const TX_STATE_OPTIONS: readonly { label: string; value: SettableTransactionState }[] = [
-  { label: 'Payment received', value: 'payment_received' },
-  { label: 'In progress', value: 'in_progress' },
-  { label: 'Completed', value: 'completed' },
-];
-
 @Component({
   selector: 'app-clients-page',
   standalone: true,
@@ -342,12 +336,6 @@ export class ClientsPage implements OnInit {
 
   // ---- Permisos (espejo del backend) ----
   readonly canFinancials = this.auth.hasAnyRole(STAFF_PERMISSIONS.clientFinancials);
-  readonly canChangeTxState = this.auth.hasAnyRole(STAFF_PERMISSIONS.transactionStateChange);
-  readonly canSetPaymentReceived = this.auth.currentRole() === STAFF_ROLES.admin;
-  readonly canSetTransactionId = this.auth.hasAnyRole(STAFF_PERMISSIONS.transactionStateChange);
-  readonly txStateOptions = TX_STATE_OPTIONS.filter(
-    (option) => option.value !== 'payment_received' || this.canSetPaymentReceived,
-  );
   readonly canCreateRequirement = this.auth.hasAnyRole(STAFF_PERMISSIONS.requirementsWrite);
   /** Ver/descargar documentos de requirements (GET + file download) — sin operator. */
   readonly canReadRequirements = this.auth.hasAnyRole(STAFF_PERMISSIONS.requirementsRead);
@@ -523,7 +511,6 @@ export class ClientsPage implements OnInit {
 
   // ---- Acciones (estado) ----
   readonly actionBusy = signal(false);
-  txTarget: SettableTransactionState | '' = '';
   transactionTrx = '';
 
   // ---- Crear requirement para el cliente (botón dentro de la pestaña Requirements) ----
@@ -924,7 +911,6 @@ export class ClientsPage implements OnInit {
     this.showItemDocs.set(false);
     this.walletAuditHistoryVisible.set(false);
     this.resetSupportTicketAssignmentHistory();
-    this.txTarget = '';
     this.transactionTrx = String(item['transactionTrx'] ?? '');
     this.drillItem.set(item);
   }
@@ -947,7 +933,6 @@ export class ClientsPage implements OnInit {
   selectEntity(key: string): void {
     this.activeEntity.set(key);
     this.drillItem.set(null);
-    this.txTarget = '';
     this.transactionTrx = '';
     this.showItemDocs.set(false);
     this.reqFormOpen.set(false);
@@ -971,7 +956,6 @@ export class ClientsPage implements OnInit {
 
   closeItem(): void {
     this.drillItem.set(null);
-    this.txTarget = '';
     this.transactionTrx = '';
     this.showItemDocs.set(false);
     this.walletAuditHistoryVisible.set(false);
@@ -1845,8 +1829,8 @@ export class ClientsPage implements OnInit {
     const s = String(item['state'] ?? '');
     return s !== 'blocked' && s !== 'deleted_by_client';
   }
-  canChangeTx(item: Record<string, unknown>): boolean {
-    return this.canChangeTxState && String(item['state'] ?? '') !== 'completed';
+  nextTransactionAction(item: Record<string, unknown>) {
+    return getTransactionStateAction(item['state'], this.auth.currentRole());
   }
 
   canRequestWalletAudit(item: Record<string, unknown>): boolean {
@@ -2119,14 +2103,11 @@ export class ClientsPage implements OnInit {
     );
   }
   applyTxState(item: Record<string, unknown>): void {
-    if (!this.txTarget) return;
+    const next = this.nextTransactionAction(item);
+    if (!next) return;
     const id = item['id'] as string;
-    const target = this.txTarget;
+    const { target } = next;
     const transactionTrx = this.transactionTrx.trim();
-    if (target === 'payment_received' && !this.canSetPaymentReceived) {
-      this.toast('error', 'Action not allowed', 'Only admin users can approve payment reception.');
-      return;
-    }
     if (target === 'completed' && !transactionTrx) {
       this.toast('error', 'Transaction ID required', 'Enter the crypto transaction ID before completing the transaction.');
       return;
@@ -2135,11 +2116,13 @@ export class ClientsPage implements OnInit {
       header: 'Update transaction',
       baseMessage: `Set the transaction to "${this.roleLabel(target)}"?`,
       checkRequirements: () => this.requirementWarnings.forTransaction(id),
-      action: () => this.api.updateTransactionState(
-        id,
-        target,
-        target === 'completed' && this.canSetTransactionId ? transactionTrx : undefined,
-      ),
+      action: async () => {
+        const response = await this.api.updateTransactionState(
+          id, target, target === 'completed' ? transactionTrx : undefined,
+        );
+        if (target === 'completed') item['transactionTrx'] = response.data?.transactionTrx;
+        return response;
+      },
       newState: target,
       item,
     });
@@ -2187,14 +2170,16 @@ export class ClientsPage implements OnInit {
         action()
           .then((res) => {
             this.applyLocalState(this.activeEntity(), String(item['id']), newState);
-            if (newState === 'completed' && this.canSetTransactionId) {
-              item['transactionTrx'] = this.transactionTrx.trim();
-            }
-            this.txTarget = '';
             this.transactionTrx = '';
             this.toast('success', 'State updated', res.message ?? 'Done.');
           })
-          .catch((err) => this.toast('error', 'Action failed', this.errorOf(err)))
+          .catch(async (err: unknown) => {
+            if (isTransactionStateConflict(err)) {
+              this.closeItem();
+              await this.refreshDetail();
+            }
+            this.toast('error', 'Action failed', this.errorOf(err));
+          })
           .finally(() => this.actionBusy.set(false));
       },
     });

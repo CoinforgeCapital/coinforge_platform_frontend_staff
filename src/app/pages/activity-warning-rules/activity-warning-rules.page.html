@@ -1,0 +1,266 @@
+<section class="page-head">
+  <p class="eyebrow">Compliance</p>
+  <h1>Warning rules</h1>
+  <p class="sub">Create, edit and remove AML rules that generate activity warnings from client transactions.</p>
+</section>
+
+<div class="toolbar">
+  <div class="search">
+    <i class="pi pi-search" aria-hidden="true"></i>
+    <input
+      type="search"
+      placeholder="Search by rule name, description or client email..."
+      [value]="search()"
+      (input)="onSearch($event)"
+    />
+    @if (search()) {
+      <button type="button" class="clear" (click)="clearSearch()" aria-label="Clear search">
+        <i class="pi pi-times" aria-hidden="true"></i>
+      </button>
+    }
+  </div>
+
+  <div class="toolbar-actions">
+    <button type="button" class="ghost" (click)="refresh()" [disabled]="loading()">
+      <i [class]="loading() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'" aria-hidden="true"></i>
+      <span>{{ loading() ? 'Loading...' : 'Refresh' }}</span>
+    </button>
+    <button type="button" class="primary" (click)="openCreate()">
+      <i class="pi pi-plus" aria-hidden="true"></i>
+      <span>New rule</span>
+    </button>
+  </div>
+</div>
+
+<p-table
+  [value]="rules()"
+  [loading]="loading()"
+  [lazy]="true"
+  [lazyLoadOnInit]="false"
+  [paginator]="total() > 0"
+  [rows]="pageSize()"
+  [first]="(page() - 1) * pageSize()"
+  [totalRecords]="total()"
+  [rowsPerPageOptions]="rowsPerPageOptions"
+  [showCurrentPageReport]="true"
+  currentPageReportTemplate="{first}-{last} of {totalRecords}"
+  [sortField]="sortBy() === 'clientEmail' ? 'client.email' : sortBy()"
+  [sortOrder]="sortDir() === 'asc' ? 1 : -1"
+  (onLazyLoad)="onLazyLoad($event)"
+  styleClass="cf-table"
+>
+  <ng-template pTemplate="header">
+    <tr>
+      <th pSortableColumn="name">Rule <p-sortIcon field="name" /></th>
+      <th pSortableColumn="scope">Scope <p-sortIcon field="scope" /></th>
+      <th pSortableColumn="ruleType">Type <p-sortIcon field="ruleType" /></th>
+      <th>Threshold</th>
+      <th>Window</th>
+      <th pSortableColumn="active">Status <p-sortIcon field="active" /></th>
+      <th class="actions-col">Actions</th>
+    </tr>
+  </ng-template>
+
+  <ng-template pTemplate="body" let-rule>
+    <tr>
+      <td>
+        <strong>{{ rule.name }}</strong>
+        @if (rule.description) {
+          <small>{{ rule.description }}</small>
+        }
+      </td>
+      <td>
+        <span class="cf-badge" [class.cf-badge--info]="rule.scope === 'global'" [class.cf-badge--warning]="rule.scope === 'client'">
+          {{ pretty(rule.scope) }}
+        </span>
+        @if (rule.client) {
+          <small>{{ rule.client.email }}</small>
+        }
+        @if (rule.replacesRule) {
+          <small>Overrides {{ rule.replacesRule.name }}</small>
+        }
+      </td>
+      <td>{{ ruleTypeLabel(rule.ruleType) }}</td>
+      <td>
+        @if (rule.amountThresholdEur) {
+          <strong>{{ formatAmount(rule.amountThresholdEur) }} EUR</strong>
+        } @else if (rule.transactionCountThreshold) {
+          <strong>{{ rule.transactionCountThreshold }} transactions</strong>
+        } @else {
+          <span>-</span>
+        }
+      </td>
+      <td>
+        @if (rule.windowMode === 'rolling_days') {
+          <span>{{ rule.windowDays }} day(s)</span>
+        } @else {
+          <span>{{ pretty(rule.windowMode) }}</span>
+        }
+      </td>
+      <td>
+        <span class="cf-badge" [class.cf-badge--success]="rule.active" [class.cf-badge--neutral]="!rule.active">
+          {{ rule.active ? 'Active' : 'Inactive' }}
+        </span>
+        <small>{{ pretty(rule.severity) }}</small>
+      </td>
+      <td class="actions-col">
+        @if (canWriteRule(rule)) {
+          <button type="button" class="mini" (click)="openEdit(rule)" aria-label="Edit rule">
+            <i class="pi pi-pencil" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="mini danger" (click)="deleteRule(rule)" aria-label="Delete rule">
+            <i class="pi pi-trash" aria-hidden="true"></i>
+          </button>
+        } @else {
+          <span class="dash">-</span>
+        }
+      </td>
+    </tr>
+  </ng-template>
+
+  <ng-template pTemplate="emptymessage">
+    <tr>
+      <td colspan="7" class="empty">
+        {{ loading() ? 'Loading rules...' : (search() ? 'No rules match that search.' : 'No warning rules found.') }}
+      </td>
+    </tr>
+  </ng-template>
+</p-table>
+
+<p-dialog
+  [(visible)]="editorOpen"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '760px' }"
+  [header]="title()"
+  (onHide)="closeEditor()"
+>
+  <form class="rule-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="form-grid two">
+      <label class="field">
+        <span>Name</span>
+        <input type="text" formControlName="name" maxlength="160" />
+      </label>
+
+      <label class="field">
+        <span>Status</span>
+        <select formControlName="active">
+          <option [ngValue]="true">Active</option>
+          <option [ngValue]="false">Inactive</option>
+        </select>
+      </label>
+    </div>
+
+    <label class="field">
+      <span>Description</span>
+      <textarea rows="3" maxlength="1000" formControlName="description"></textarea>
+    </label>
+
+    <label class="field">
+      <span>Scope</span>
+      <select formControlName="scope" (change)="onScopeChange()" [disabled]="!canChooseGlobalScope()">
+        @for (scope of scopeOptions; track scope.value) {
+          <option [value]="scope.value">{{ scope.label }}</option>
+        }
+      </select>
+    </label>
+
+    @if (form.controls.scope.value === 'client') {
+      <div class="form-grid two">
+        <label class="field">
+          <span>Client</span>
+          <app-user-autocomplete
+            #clientSearch
+            type="client"
+            placeholder="Search client by email, name or id..."
+            (selected)="selectClient($event)"
+          />
+          @if (selectedClient()) {
+            <small class="selected-client">{{ selectedClient()?.email }}</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Override global rule</span>
+          <select formControlName="replacesRuleId">
+            <option value="">No override</option>
+            @for (rule of globalRules(); track rule.id) {
+              <option [value]="rule.id">{{ rule.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+    }
+
+    <div class="form-grid two">
+      <label class="field">
+        <span>Rule type</span>
+        <select formControlName="ruleType" (change)="onRuleTypeChange()">
+          @for (type of ruleTypeOptions; track type.value) {
+            <option [value]="type.value">{{ type.label }}</option>
+          }
+        </select>
+        <small>{{ ruleTypeDescription() }}</small>
+      </label>
+
+      <label class="field">
+        <span>Trigger mode</span>
+        <select formControlName="triggerMode">
+          @for (item of triggerModeOptions; track item.value) {
+            <option [value]="item.value">{{ item.label }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    @if (form.controls.ruleType.value !== 'TRANSACTION_COUNT_IN_PERIOD') {
+      <label class="field">
+        <span>Amount threshold EUR</span>
+        <input type="text" inputmode="decimal" formControlName="amountThresholdEur" placeholder="10000.00" />
+      </label>
+    }
+
+    @if (form.controls.ruleType.value === 'TRANSACTION_COUNT_IN_PERIOD') {
+      <label class="field">
+        <span>Transaction count threshold</span>
+        <input type="number" min="1" step="1" formControlName="transactionCountThreshold" />
+      </label>
+    }
+
+    @if (form.controls.ruleType.value === 'AMOUNT_IN_PERIOD' || form.controls.ruleType.value === 'TRANSACTION_COUNT_IN_PERIOD') {
+      <label class="field">
+        <span>Window days</span>
+        <input type="number" min="1" step="1" formControlName="windowDays" />
+      </label>
+    }
+
+    <div class="form-grid two">
+      <label class="field">
+        <span>Severity</span>
+        <select formControlName="severity">
+          @for (item of severityOptions; track item.value) {
+            <option [value]="item.value">{{ item.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Recommended action</span>
+        <select formControlName="recommendedAction">
+          @for (item of actionOptions; track item.value) {
+            <option [value]="item.value">{{ item.label }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="ghost" (click)="closeEditor()" [disabled]="saving()">Cancel</button>
+      <button type="submit" class="primary" [disabled]="saving()">
+        <i [class]="saving() ? 'pi pi-spin pi-spinner' : 'pi pi-save'" aria-hidden="true"></i>
+        <span>{{ saving() ? 'Saving...' : 'Save rule' }}</span>
+      </button>
+    </div>
+  </form>
+</p-dialog>

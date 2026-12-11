@@ -11,10 +11,10 @@ import {
   PendingKyc,
   PendingTransaction,
   PendingWallet,
-  SettableTransactionState,
 } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
-import { STAFF_PERMISSIONS, STAFF_ROLES } from '../../core/staff-permissions';
+import { getTransactionStateAction, isTransactionStateConflict } from '../transaction-state-action';
+import { STAFF_PERMISSIONS } from '../../core/staff-permissions';
 import { formatCryptoAmount, formatFiatAmount } from '../amount-format';
 import { ApprovalRequirementWarningService } from '../../services/approval-requirement-warning.service';
 
@@ -75,9 +75,6 @@ export class ClientPendingApprovalsComponent {
   readonly clientEmail = input<string>('');
 
   // ---- Permisos (espejo del backend; idénticos a la página Pending approvals) ----
-  readonly canChangeTxState = this.auth.hasAnyRole(STAFF_PERMISSIONS.transactionStateChange);
-  readonly canSetPaymentReceived = this.auth.currentRole() === STAFF_ROLES.admin;
-  readonly canSetTransactionId = this.auth.hasAnyRole(STAFF_PERMISSIONS.transactionStateChange);
   readonly canKyc = this.auth.hasAnyRole(STAFF_PERMISSIONS.kycReview);
 
   readonly tabs: ApprovalTab[] = this.buildTabs();
@@ -105,15 +102,11 @@ export class ClientPendingApprovalsComponent {
   readonly dialog = signal<DialogRow | null>(null);
   readonly dialogVisible = signal(false);
   readonly busy = signal(false);
-  txTarget: SettableTransactionState | '' = '';
   transactionTrx = '';
 
-  readonly txStateOptions: readonly { label: string; value: SettableTransactionState }[] = ([
-    { label: 'Payment received', value: 'payment_received' },
-    { label: 'In progress', value: 'in_progress' },
-    { label: 'Completed', value: 'completed' },
-  ] as readonly { label: string; value: SettableTransactionState }[])
-    .filter((option) => option.value !== 'payment_received' || this.canSetPaymentReceived);
+  nextTransactionAction(t: PendingTransaction) {
+    return getTransactionStateAction(t.state, this.auth.currentRole());
+  }
 
   constructor() {
     // Al fijarse o cambiar el cliente, reinicia el estado y carga la pestaña activa.
@@ -234,7 +227,6 @@ export class ClientPendingApprovalsComponent {
     this.dialogVisible.set(true);
   }
   openTransaction(t: PendingTransaction): void {
-    this.txTarget = '';
     this.transactionTrx = t.transactionTrx ?? '';
     this.dialog.set({ type: 'transaction', data: t });
     this.dialogVisible.set(true);
@@ -273,13 +265,10 @@ export class ClientPendingApprovalsComponent {
     this.confirmRun('Block bank account', `Block the account ${b.iban}?`, true, () => this.api.blockClientBankAccount(b.id), 'Bank account blocked', () => this.loadBank());
   }
   setTxState(t: PendingTransaction): void {
-    if (!this.txTarget) return;
-    const target = this.txTarget;
+    const next = this.nextTransactionAction(t);
+    if (!next) return;
+    const { target } = next;
     const transactionTrx = this.transactionTrx.trim();
-    if (target === 'payment_received' && !this.canSetPaymentReceived) {
-      this.toast('error', 'Action not allowed', 'Only admin users can approve payment reception.');
-      return;
-    }
     if (target === 'completed' && !transactionTrx) {
       this.toast('error', 'Transaction ID required', 'Enter the crypto transaction ID before completing the transaction.');
       return;
@@ -291,7 +280,7 @@ export class ClientPendingApprovalsComponent {
       action: () => this.api.updateTransactionState(
         t.id,
         target,
-        target === 'completed' && this.canSetTransactionId ? transactionTrx : undefined,
+        target === 'completed' ? transactionTrx : undefined,
       ),
       summary: 'Transaction updated',
       reload: () => this.loadTransactions(),
@@ -357,7 +346,13 @@ export class ClientPendingApprovalsComponent {
             this.dialogVisible.set(false);
             reload();
           })
-          .catch((err) => this.toast('error', 'Action failed', this.errorOf(err)))
+          .catch((err: unknown) => {
+            if (isTransactionStateConflict(err)) {
+              this.dialogVisible.set(false);
+              reload();
+            }
+            this.toast('error', 'Action failed', this.errorOf(err));
+          })
           .finally(() => this.busy.set(false));
       },
     });

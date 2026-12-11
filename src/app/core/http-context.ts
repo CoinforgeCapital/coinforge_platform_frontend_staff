@@ -8,3 +8,6 @@ import { HttpContextToken } from '@angular/common/http';
  * solo significa "todavía no hay sesión", no un error que debamos mostrar al usuario.
  */
 export const SILENT_AUTH_ERROR = new HttpContextToken<boolean>(() => false);
+
+/** La pantalla muestra el error de la operación. Mantiene el flujo global de sesión. */
+export const HTTP_ERROR_HANDLED_LOCALLY = new HttpContextToken<boolean>(() => false);

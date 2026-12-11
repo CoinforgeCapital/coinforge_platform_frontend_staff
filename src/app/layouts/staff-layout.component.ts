@@ -255,7 +255,7 @@ export class StaffLayoutComponent implements OnInit, OnDestroy {
   private readonly notificationCenter = inject(NotificationCenterService);
   private readonly realtime = inject(RealtimeService);
   private readonly router = inject(Router);
-  private userStateSub?: Subscription;
+  private readonly realtimeSubscriptions = new Subscription();
 
   readonly collapsed = signal(false);
 
@@ -264,17 +264,18 @@ export class StaffLayoutComponent implements OnInit, OnDestroy {
   );
 
   ngOnInit(): void {
-    // El shell solo se monta con sesión de staff: arrancamos realtime + notificaciones.
-    this.notificationCenter.start();
-
     // El backend avisa cuando cambia el estado de este staff: revalidamos en vivo.
-    this.userStateSub = this.realtime.userStateChanged$.subscribe((event) => {
+    this.realtimeSubscriptions.add(this.realtime.userStateChanged$.subscribe((event) => {
       void this.onUserStateChanged(event);
-    });
+    }));
+    this.realtimeSubscriptions.add(this.realtime.serverDisconnected$.subscribe(() => {
+      void this.revalidateSession(true);
+    }));
+    this.notificationCenter.start();
   }
 
   ngOnDestroy(): void {
-    this.userStateSub?.unsubscribe();
+    this.realtimeSubscriptions.unsubscribe();
     this.notificationCenter.stop();
   }
 
@@ -286,8 +287,13 @@ export class StaffLayoutComponent implements OnInit, OnDestroy {
       return;
     }
 
+    await this.revalidateSession();
+  }
+
+  private async revalidateSession(reconnect = false): Promise<void> {
     const previousRole = this.auth.currentRole();
     await this.auth.loadSession();
+    if (this.realtimeSubscriptions.closed) return;
 
     // Sesión inválida => fuera. El bloqueo se trata arriba para cortar el socket al instante.
     if (!this.auth.isAuthenticatedStaff()) {
@@ -295,6 +301,8 @@ export class StaffLayoutComponent implements OnInit, OnDestroy {
       await this.auth.logout();
       return;
     }
+
+    if (reconnect) this.realtime.connect();
 
     // Cambió el rol => a un sitio seguro; el menú se re-gatea solo (navGroups es computed).
     if (this.auth.currentRole() !== previousRole) {

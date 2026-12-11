@@ -5,11 +5,12 @@ import { MessageService } from 'primeng/api';
 import { catchError, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { SessionService } from '../services/session.service';
-import { SILENT_AUTH_ERROR } from './http-context';
+import { HTTP_ERROR_HANDLED_LOCALLY, SILENT_AUTH_ERROR } from './http-context';
 
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 const CSRF_COOKIE = 'csrf_token_staff';
 const CSRF_HEADER = 'X-CSRF-Token';
+const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const session = inject(SessionService);
@@ -35,7 +36,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((err: unknown) => {
       const error = err as HttpErrorResponse;
       const isNetworkError = error.status === 0;
-      const detail = extractErrorMessage(error, isNetworkError);
+      const isServerError = isBackendCall && error.status >= 500;
+      const detail = isServerError ? serverErrorMessage(error) : extractErrorMessage(error, isNetworkError);
       const accountDeleted = isAccountDeletedError(error);
       const accountBlocked = isAccountBlockedError(error);
       // Peticiones marcadas como "silenciosas" (p. ej. el probe de sesión) no muestran UI.
@@ -53,7 +55,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           });
           router.navigateByUrl('/auth/login');
         }
-      } else if (!silent) {
+      } else if (!silent && !req.context.get(HTTP_ERROR_HANDLED_LOCALLY)) {
         messages.add({
           severity: isNetworkError ? 'warn' : 'error',
           summary: isNetworkError ? 'Connection failed' : 'Request failed',
@@ -62,7 +64,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         });
       }
 
-      return throwError(() => isNetworkError ? withUserFacingMessage(error, detail) : err);
+      return throwError(() => isNetworkError || isServerError ? withUserFacingMessage(error, detail) : err);
     }),
   );
 };
@@ -82,6 +84,14 @@ function extractErrorMessage(error: HttpErrorResponse, isNetworkError: boolean):
   if (typeof error.error?.message === 'string' && error.error.message.trim()) return error.error.message;
   if (error.message) return error.message;
   return 'Something went wrong. Please try again.';
+}
+
+function serverErrorMessage(error: HttpErrorResponse): string {
+  const message = 'The request could not be completed. Please try again.';
+  const requestId = error.headers.get('X-Request-Id') ?? error.error?.requestId;
+  return typeof requestId === 'string' && REQUEST_ID_PATTERN.test(requestId)
+    ? `${message} Reference: ${requestId}`
+    : message;
 }
 
 function withUserFacingMessage(error: HttpErrorResponse, message: string): HttpErrorResponse {

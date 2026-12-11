@@ -40,9 +40,9 @@
 
       <label class="field">
         <span>SMTP port</span>
-        <input type="number" formControlName="smtpPort" min="1" max="65535" placeholder="587" />
+        <input type="number" formControlName="smtpPort" placeholder="587" />
         @if (smtpPort.touched && smtpPort.invalid) {
-          <small class="err">Enter a valid port (1–65535).</small>
+          <small class="err">Enter port 465 or 587.</small>
         }
       </label>
 
@@ -60,14 +60,17 @@
           <input
             [type]="showPassword() ? 'text' : 'password'"
             formControlName="smtpPass"
-            autocomplete="off"
+            autocomplete="new-password"
             maxlength="50"
-            placeholder="SMTP password"
+            [placeholder]="smtpPasswordConfigured() ? 'New SMTP password' : 'SMTP password'"
           />
           <button type="button" class="toggle" (click)="togglePassword()">
             {{ showPassword() ? 'Hide' : 'Show' }}
           </button>
         </div>
+        @if (smtpPasswordConfigured()) {
+          <small>Password configured. Leave blank to keep it. Enter a password when changing the host or username.</small>
+        }
         @if (smtpPass.touched && smtpPass.invalid) {
           <small class="err">Enter the SMTP password (max 50 characters).</small>
         }
@@ -150,7 +153,7 @@
 
     <p class="hint">
       <i class="pi pi-info-circle" aria-hidden="true"></i>
-      Saving reloads the mailer and updates the scheduled PDF report interval.
+      Changes to SMTP settings reload the mailer.
     </p>
 
     <div class="form-actions">

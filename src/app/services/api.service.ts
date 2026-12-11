@@ -1,8 +1,12 @@
 import { HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { HttpRequestOptions, RequestService } from './request.service';
-import { SILENT_AUTH_ERROR } from '../core/http-context';
+import { HTTP_ERROR_HANDLED_LOCALLY, SILENT_AUTH_ERROR } from '../core/http-context';
 import { assertUploadFilesWithinLimit } from '../shared/upload-file-size';
+
+function activityWarningOptions(params?: HttpRequestOptions['params']): HttpRequestOptions {
+  return { params, context: new HttpContext().set(HTTP_ERROR_HANDLED_LOCALLY, true) };
+}
 
 export interface StandardMessageResponse { ok: boolean; message: string; }
 export interface StandardDataResponse<T = unknown> { ok: boolean; message: string; data: T; }
@@ -892,7 +896,7 @@ export interface PlatformParameters {
   smtpHost: string;
   smtpPort: number;
   smtpUser: string;
-  smtpPass?: string;
+  smtpPasswordConfigured: boolean;
   backupTransactionsPdfDays: number;
   recoverPasswordCodeTtlHours: number;
   changePasswordCodeTtlHours: number;
@@ -1477,9 +1481,7 @@ export class ApiService {
     sortBy?: 'createdAt' | 'updatedAt' | 'reviewedAt' | 'type' | 'state' | 'clientEmail' | 'reviewedByEmail' | 'triggerAmountEur' | 'totalAmountEur' | 'thresholdAmountEur';
     sortDir?: 'asc' | 'desc';
   }): Promise<ListActivityWarningsResponse> {
-    return this.request.get<ListActivityWarningsResponse>('/api/activity-warning/staff', {
-      params: query,
-    });
+    return this.request.get<ListActivityWarningsResponse>('/api/activity-warning/staff', activityWarningOptions(query));
   }
 
   listClientActivityWarnings(
@@ -1494,9 +1496,10 @@ export class ApiService {
       sortDir?: 'asc' | 'desc';
     },
   ): Promise<ListActivityWarningsResponse> {
-    return this.request.get<ListActivityWarningsResponse>(`/api/activity-warning/staff/client/${clientId}`, {
-      params: query,
-    });
+    return this.request.get<ListActivityWarningsResponse>(
+      `/api/activity-warning/staff/client/${clientId}`,
+      activityWarningOptions(query),
+    );
   }
 
   updateActivityWarningState(
@@ -1506,15 +1509,17 @@ export class ApiService {
     return this.request.patch<UpdateActivityWarningStateResponse, UpdateActivityWarningStateRequest>(
       `/api/activity-warning/staff/${warningId}/state`,
       body,
+      activityWarningOptions(),
     );
   }
 
   listActivityWarningRules(
     query: ListActivityWarningRulesQuery = {},
   ): Promise<ListActivityWarningRulesResponse> {
-    return this.request.get<ListActivityWarningRulesResponse>('/api/activity-warning-rule', {
-      params: { ...query },
-    });
+    return this.request.get<ListActivityWarningRulesResponse>(
+      '/api/activity-warning-rule',
+      activityWarningOptions({ ...query }),
+    );
   }
 
   createActivityWarningRule(
@@ -1523,6 +1528,7 @@ export class ApiService {
     return this.request.post<ActivityWarningRuleResponse, UpsertActivityWarningRuleRequest>(
       '/api/activity-warning-rule',
       body,
+      activityWarningOptions(),
     );
   }
 
@@ -1533,11 +1539,15 @@ export class ApiService {
     return this.request.patch<ActivityWarningRuleResponse, Partial<UpsertActivityWarningRuleRequest>>(
       `/api/activity-warning-rule/${ruleId}`,
       body,
+      activityWarningOptions(),
     );
   }
 
   deleteActivityWarningRule(ruleId: string): Promise<StandardMessageResponse> {
-    return this.request.delete<StandardMessageResponse>(`/api/activity-warning-rule/${ruleId}`);
+    return this.request.delete<StandardMessageResponse>(
+      `/api/activity-warning-rule/${ruleId}`,
+      activityWarningOptions(),
+    );
   }
 
   listInternalConversations(): Promise<ListInternalConversationsResponse> {
